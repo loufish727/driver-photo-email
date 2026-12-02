@@ -19,9 +19,14 @@
           <div class="status-pill ready">Email</div>
         </div>
 
-        <form id="emailForm" class="upload-form">
+        <div id="modePicker" class="mode-picker" role="group" aria-label="Photo form">
+          <button type="button" id="deliveryMode" aria-pressed="true" aria-controls="emailForm">Delivery Photos</button>
+          <button type="button" id="palletMode" aria-pressed="false" aria-controls="palletForm">Pallet Pickup</button>
+        </div>
+
+        <form id="emailForm" class="upload-form" aria-label="Delivery photos">
           <label class="field">
-            <span>Work order</span>
+            <span>Work order <span class="required-mark" aria-hidden="true">*</span></span>
             <input id="workOrder" name="workOrder" autocomplete="off" inputmode="text" placeholder="S12345, PR-12345, CF..." required>
           </label>
 
@@ -48,18 +53,45 @@
           <button id="defaultEmailButton" class="secondary-button" type="button">Open Default Email</button>
         </form>
 
+        <form id="palletForm" class="upload-form" aria-label="Pallet pickup" hidden>
+          <fieldset class="pickup-options">
+            <legend>Pickup outcome (required) <span class="required-mark" aria-hidden="true">*</span></legend>
+            <label><input type="radio" name="outcome" value="picked" required> Picked up</label>
+            <label><input type="radio" name="outcome" value="missed" required> Couldn't pick up</label>
+          </fieldset>
+          <fieldset class="pallet-reference">
+            <legend>Pickup details</legend>
+            <label class="field"><span>Customer name (required) <span class="required-mark" aria-hidden="true">*</span></span>
+              <input name="customer" maxlength="120" autocomplete="off" required>
+            </label>
+            <label class="field"><span>RT number (optional)</span>
+              <input name="rt" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="RT-12345">
+            </label>
+          </fieldset>
+          <label class="field"><span>Description (optional)</span>
+            <textarea name="description" rows="3"></textarea>
+          </label>
+          <section class="instruction-box">
+            <h2>Pallet photo required <span class="required-mark" aria-hidden="true">*</span></h2>
+            <p>Attach a photo of the pallets or, if pickup wasn't possible, the pickup location. Send delivery photos separately.</p>
+          </section>
+          <button type="submit">Open Gmail</button>
+          <button id="palletDefaultEmail" class="secondary-button" type="button">Open Default Email</button>
+        </form>
+
         <section id="sentPanel" class="sent-panel" hidden>
           <div class="sent-mark">✓</div>
           <h2>Email Ready</h2>
           <p id="sentMessage"></p>
           <section class="instruction-box compact">
             <h3>Before You Send</h3>
-            <ul>
+            <ul id="deliveryChecklist">
               <li>Attach the full delivery photo.</li>
               <li>Add close-ups only when they help show counts, damage, or details.</li>
               <li>Send all photos needed to clearly document the delivery.</li>
               <li>After sending, return here and tap Start Another only for the next work order.</li>
             </ul>
+            <p id="palletChecklist" hidden>Attach at least one photo from this pallet stop, even if you couldn't pick up. Then send the email.</p>
           </section>
           <div class="sent-actions">
             <button id="startAnotherButton" type="button">Start Another</button>
@@ -70,6 +102,6 @@
         <div id="result" class="result" role="status" aria-live="polite"></div>
       </section>
     </main>
-    <script src="./app.js" type="module"></script>
+    <script src="./app.js" defer></script>
   </body>
 </html>

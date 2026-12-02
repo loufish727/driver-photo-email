@@ -1,10 +1,20 @@
 const EMAIL_RECIPIENTS = ['louie.fisher@taylormetal.com', 'inbox@taylormetal.com', 'salemtrucking@taylormetal.com'];
 const EMAIL_CC = [];
-const PENDING_EMAIL_KEY = 'driver-photo-email-pending';
+// Pallet pilot only. Do not include the delivery or ERP distribution addresses.
+const PALLET_RECIPIENTS = [
+  'louie.fisher@taylormetal.com',
+  'gina.randall@taylormetal.com',
+  'jack.wallace@taylormetal.com'
+];
+const palletPilot = document.documentElement?.hasAttribute('data-pallet-pilot') === true;
+const PENDING_EMAIL_KEY = palletPilot ? 'pallet-pilot-email-pending' : 'driver-photo-email-pending';
 
 const form = document.querySelector('#emailForm');
 const result = document.querySelector('#result');
-const submitButton = document.querySelector('#submitButton');
+const palletForm = document.querySelector('#palletForm');
+const modePicker = document.querySelector('#modePicker');
+const deliveryMode = document.querySelector('#deliveryMode');
+const palletMode = document.querySelector('#palletMode');
 const defaultEmailButton = document.querySelector('#defaultEmailButton');
 const sentPanel = document.querySelector('#sentPanel');
 const sentMessage = document.querySelector('#sentMessage');
@@ -13,7 +23,70 @@ const reopenEmailButton = document.querySelector('#reopenEmailButton');
 
 let lastOpenUrl = '';
 
-showPendingEmailIfNeeded();
+const previewDialog = document.documentElement?.hasAttribute('data-mobile-preview')
+  ? document.querySelector('#draftPreview') : null;
+if (previewDialog) {
+  selectForm(true);
+} else {
+  if (palletPilot) {
+    modePicker.hidden = true;
+    selectForm(true);
+  }
+  showPendingEmailIfNeeded();
+}
+
+function selectForm(pallet) {
+  form.hidden = pallet;
+  palletForm.hidden = !pallet;
+  deliveryMode.setAttribute('aria-pressed', String(!pallet));
+  palletMode.setAttribute('aria-pressed', String(pallet));
+  result.className = 'result';
+  result.textContent = '';
+}
+
+deliveryMode.addEventListener('click', () => selectForm(false));
+palletMode.addEventListener('click', () => selectForm(true));
+
+palletForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  stagePallet('gmail');
+});
+document.querySelector('#palletDefaultEmail').addEventListener('click', () => stagePallet('default'));
+palletForm.addEventListener('input', () => {
+  palletForm.elements.customer.setCustomValidity('');
+  palletForm.elements.rt.setCustomValidity('');
+});
+
+function stagePallet(openMode) {
+  const { customer, rt, outcome, description } = palletForm.elements;
+  const name = customer.value.trim();
+  const input = rt.value.trim().toUpperCase();
+  customer.setCustomValidity(name ? '' : 'Enter the customer name.');
+  const match = input.match(/^(?:RT[ -]?)?(\d+(?:-[A-Z])?)$/);
+  const noRt = !input || input === 'NA' || input === 'N/A';
+  rt.setCustomValidity(!noRt && !match ? 'Enter an RT number, such as RT-12345, or leave it blank.' : '');
+  if (!palletForm.reportValidity()) return;
+
+  const draft = buildPalletDraft({
+    missed: outcome.value === 'missed', customer: name, rt: match ? 'RT-' + match[1] : '',
+    description: description.value.trim(), now: new Date()
+  });
+  openDraft(openMode, draft, { kind: 'pallet', subject: draft.subject });
+}
+
+function buildPalletDraft({ missed, customer, rt, description, now }) {
+  const name = (customer || '').trim();
+  if (!name) throw new Error('Enter the customer name.');
+  const title = missed ? "Couldn't Pick Up Pallets" : 'Pallet Pickup';
+  const date = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const subject = [title, date, name, rt].filter(Boolean).join(' | ');
+  const body = [
+    'Pickup outcome: ' + (missed ? "Couldn't pick up" : 'Picked up'),
+    'Customer: ' + name, rt && 'RT: ' + rt,
+    'Date: ' + date, description && 'Description: ' + description
+  ].filter(Boolean).join('\n');
+  return { recipients: PALLET_RECIPIENTS, subject, body };
+}
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -58,25 +131,23 @@ function stageEmail(openMode) {
     ...erpTags
   ].filter(Boolean).join('\n');
 
-  const mailtoUrl = buildMailto({
-    recipients: EMAIL_RECIPIENTS,
-    cc: EMAIL_CC,
-    subject,
-    body
-  });
-  const gmailUrl = buildGmailUrl({
-    recipients: EMAIL_RECIPIENTS,
-    cc: EMAIL_CC,
-    subject,
-    body
-  });
+  openDraft(openMode, { recipients: EMAIL_RECIPIENTS, cc: EMAIL_CC, subject, body },
+    { kind: 'delivery', workOrder });
+}
+
+function openDraft(openMode, draft, metadata) {
+  if (previewDialog) {
+    previewDialog.querySelector('[data-to]').textContent = draft.recipients.join(', ');
+    previewDialog.querySelector('[data-subject]').textContent = draft.subject;
+    previewDialog.querySelector('[data-body]').textContent = draft.body;
+    previewDialog.showModal();
+    return;
+  }
+  const mailtoUrl = buildMailto(draft);
+  const gmailUrl = buildGmailUrl(draft);
   const openUrl = openMode === 'gmail' ? gmailUrl : mailtoUrl;
   const pendingEmail = {
-    workOrder,
-    erpOrders,
-    driverName,
-    notes,
-    createdAt: now.toISOString(),
+    ...metadata,
     mailtoUrl,
     gmailUrl,
     openUrl,
@@ -94,9 +165,12 @@ startAnotherButton.addEventListener('click', () => {
   result.className = 'result';
   result.textContent = '';
   sentPanel.hidden = true;
-  form.hidden = false;
+  modePicker.hidden = palletPilot;
   form.reset();
-  document.querySelector('#workOrder').focus();
+  palletForm.reset();
+  selectForm(palletPilot);
+  if (palletPilot) palletForm.querySelector('input').focus();
+  else deliveryMode.focus();
 });
 
 reopenEmailButton.addEventListener('click', () => {
@@ -115,7 +189,7 @@ function buildMailto({ recipients, cc = [], subject, body }) {
     params.set('cc', cc.join(','));
   }
 
-  return `mailto:${recipients.map(encodeURIComponent).join(',')}?${params.toString()}`;
+  return `mailto:${recipients.map(encodeURIComponent).join(',')}?${params.toString().replace(/\+/g, '%20')}`;
 }
 
 function buildGmailUrl({ recipients, cc = [], subject, body }) {
@@ -137,12 +211,13 @@ function buildGmailUrl({ recipients, cc = [], subject, body }) {
 
   const webGmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&${gmailParams.toString()}`;
 
+  const appQuery = appParams.toString().replace(/\+/g, '%20');
   if (/Android/i.test(navigator.userAgent)) {
-    return `intent://co?${appParams.toString()}#Intent;scheme=mailto;package=com.google.android.gm;S.browser_fallback_url=${encodeURIComponent(webGmailUrl)};end`;
+    return `intent://co?${appQuery}#Intent;scheme=mailto;package=com.google.android.gm;S.browser_fallback_url=${encodeURIComponent(webGmailUrl)};end`;
   }
 
   if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-    return `googlegmail://co?${appParams.toString()}`;
+    return `googlegmail://co?${appQuery}`;
   }
 
   return webGmailUrl;
@@ -179,7 +254,7 @@ function extractErpOrders(value) {
 function showPendingEmailIfNeeded() {
   try {
     const pendingEmail = JSON.parse(localStorage.getItem(PENDING_EMAIL_KEY));
-    if (pendingEmail?.workOrder && (pendingEmail?.openUrl || pendingEmail?.mailtoUrl)) {
+    if ((pendingEmail?.workOrder || pendingEmail?.kind === 'pallet') && (pendingEmail.openUrl || pendingEmail.mailtoUrl)) {
       showPendingEmail(pendingEmail);
     }
   } catch {
@@ -190,12 +265,14 @@ function showPendingEmailIfNeeded() {
 function showPendingEmail(pendingEmail) {
   lastOpenUrl = pendingEmail.openUrl || pendingEmail.gmailUrl || pendingEmail.mailtoUrl;
   form.hidden = true;
+  palletForm.hidden = true;
+  modePicker.hidden = true;
   sentPanel.hidden = false;
-  result.className = 'result success';
-  result.innerHTML = `
-    <strong>${pendingEmail.openMode === 'gmail' ? 'Gmail opened.' : 'Email app opened.'}</strong>
-    <span>Attach/take photos in the email app, send it, then return here only when you need another work order.</span>
-  `;
-
-  sentMessage.textContent = `Work order ${pendingEmail.workOrder} is staged. After you send it, do not press Reopen unless the email did not open or you need to retry.`;
+  result.className = 'result';
+  result.textContent = '';
+  const pallet = pendingEmail.kind === 'pallet';
+  document.querySelector('#deliveryChecklist').hidden = pallet;
+  document.querySelector('#palletChecklist').hidden = !pallet;
+  const title = pallet ? pendingEmail.subject : 'Work order ' + pendingEmail.workOrder;
+  sentMessage.textContent = title + ' is staged for your email app. Only tap Reopen if the draft did not open or you need to retry.';
 }

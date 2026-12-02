@@ -89,9 +89,47 @@ h1 {
   gap: 16px;
 }
 
+.mode-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+}
+
+.mode-picker button { min-height: 46px; }
+.mode-picker button[aria-pressed="false"] { background: transparent; color: var(--ink); }
+
+.pickup-options, .pallet-reference { border: 0; padding: 0; margin: 0; min-width: 0; }
+.pickup-options legend, .pallet-reference legend { font-weight: 700; margin-bottom: 8px; }
+.pickup-options label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.pickup-options label + label, .pallet-reference .field + .field { margin-top: 8px; }
+.pickup-options label:has(:checked) { border-color: var(--blue); background: var(--blue-soft); }
+.pickup-options input { width: 22px; height: 22px; min-height: 0; margin: 0; accent-color: var(--blue); }
+.instruction-box p { margin: 0; line-height: 1.45; }
+
 .field {
   display: grid;
   gap: 8px;
+  font-weight: 700;
+}
+
+.required-mark {
+  color: var(--danger);
   font-weight: 700;
 }
 
