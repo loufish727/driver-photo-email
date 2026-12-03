@@ -1,12 +1,6 @@
 const PHOTO_INBOX = 'louie.fisher@taylormetal.com';
 const EMAIL_RECIPIENTS = [PHOTO_INBOX, 'inbox@taylormetal.com', 'salemtrucking@taylormetal.com'];
 const EMAIL_CC = [];
-const PALLET_RECIPIENTS = [
-  'taylee.gittins@taylormetal.com',
-  'inessa.filovets@taylormetal.com',
-  'jack.wallace@taylormetal.com',
-  'gina.randall@taylormetal.com'
-];
 const palletPilot = document.documentElement?.hasAttribute('data-pallet-pilot') === true;
 const PENDING_EMAIL_KEY = palletPilot ? 'pallet-pilot-email-pending' : 'driver-photo-email-pending';
 
@@ -99,7 +93,7 @@ function stagePallet(openMode) {
     missed: outcome.value === 'missed', customer, rt,
     description: description.value.trim(), now: new Date()
   });
-  openDraft(openMode, draft, { kind: 'pallet', subject: draft.subject });
+  openDraft(openMode, draft, { kind: 'pallet', intake: true, subject: draft.title });
 }
 
 function buildPalletDraft({ missed, customer, rt, description, now }) {
@@ -107,13 +101,15 @@ function buildPalletDraft({ missed, customer, rt, description, now }) {
   if (!name) throw new Error('Enter the customer name.');
   const title = missed ? "Couldn't Pick Up Pallets" : 'Pallet Pickup';
   const date = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  const subject = [title, date, name, rt].filter(Boolean).join(' | ');
+  const heading = [title, date, name, rt].filter(Boolean).join(' | ');
+  // Different stops on the same day must not share a processed Gmail thread.
+  const subject = 'Pallet Intake ' + crypto.randomUUID() + ' | ' + heading;
   const body = [
     'Pickup outcome: ' + (missed ? "Couldn't pick up" : 'Picked up'),
     'Customer: ' + name, rt && 'RT: ' + rt,
-    'Date: ' + date, description && 'Description: ' + description
+    'Date: ' + date, description && 'Description: ' + description, 'End pallet report.'
   ].filter(Boolean).join('\n');
-  return { recipients: PALLET_RECIPIENTS, cc: [PHOTO_INBOX], subject, body };
+  return { recipients: [PHOTO_INBOX], title: heading, subject, body };
 }
 
 form.addEventListener('submit', async (event) => {
@@ -241,7 +237,9 @@ function buildGmailUrl({ recipients, cc = [], subject, body }) {
     appParams.set('cc', cc.join(','));
   }
 
-  const webGmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&${gmailParams.toString()}`;
+  const webQuery = gmailParams.toString();
+  const webGmailUrl = 'https://mail.google.com/mail/?view=cm&fs=1&' +
+    (subject.startsWith('Pallet Intake ') ? webQuery.replace(/\+/g, '%20') : webQuery);
 
   const appQuery = appParams.toString().replace(/\+/g, '%20');
   if (/Android/i.test(navigator.userAgent)) {
@@ -303,8 +301,13 @@ function showPendingEmail(pendingEmail) {
   result.className = 'result';
   result.textContent = '';
   const pallet = pendingEmail.kind === 'pallet';
+  const oldPallet = pallet && !pendingEmail.intake;
+  reopenEmailButton.hidden = oldPallet;
+  if (oldPallet) lastOpenUrl = '';
   document.querySelector('#deliveryChecklist').hidden = pallet;
   document.querySelector('#palletChecklist').hidden = !pallet;
   const title = pallet ? pendingEmail.subject : 'Work order ' + pendingEmail.workOrder;
-  sentMessage.textContent = title + ' is staged for your email app. Only tap Reopen if the draft did not open or you need to retry.';
+  sentMessage.textContent = oldPallet
+    ? 'This pallet draft used the old mailing list. If you already sent it, no action is needed. If not, tap Start Another for a new draft.'
+    : title + ' is staged for your email app. Only tap Reopen if the draft did not open or you need to retry.';
 }
