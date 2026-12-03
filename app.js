@@ -1,10 +1,11 @@
-const EMAIL_RECIPIENTS = ['louie.fisher@taylormetal.com', 'inbox@taylormetal.com', 'salemtrucking@taylormetal.com'];
+const PHOTO_INBOX = 'louie.fisher@taylormetal.com';
+const EMAIL_RECIPIENTS = [PHOTO_INBOX, 'inbox@taylormetal.com', 'salemtrucking@taylormetal.com'];
 const EMAIL_CC = [];
-// Pallet pilot only. Do not include the delivery or ERP distribution addresses.
 const PALLET_RECIPIENTS = [
-  'louie.fisher@taylormetal.com',
-  'gina.randall@taylormetal.com',
-  'jack.wallace@taylormetal.com'
+  'taylee.gittins@taylormetal.com',
+  'inessa.filovets@taylormetal.com',
+  'jack.wallace@taylormetal.com',
+  'gina.randall@taylormetal.com'
 ];
 const palletPilot = document.documentElement?.hasAttribute('data-pallet-pilot') === true;
 const PENDING_EMAIL_KEY = palletPilot ? 'pallet-pilot-email-pending' : 'driver-photo-email-pending';
@@ -85,7 +86,7 @@ function buildPalletDraft({ missed, customer, rt, description, now }) {
     'Customer: ' + name, rt && 'RT: ' + rt,
     'Date: ' + date, description && 'Description: ' + description
   ].filter(Boolean).join('\n');
-  return { recipients: PALLET_RECIPIENTS, subject, body };
+  return { recipients: PALLET_RECIPIENTS, cc: [PHOTO_INBOX], subject, body };
 }
 
 form.addEventListener('submit', async (event) => {
@@ -138,6 +139,9 @@ function stageEmail(openMode) {
 function openDraft(openMode, draft, metadata) {
   if (previewDialog) {
     previewDialog.querySelector('[data-to]').textContent = draft.recipients.join(', ');
+    const cc = previewDialog.querySelector('[data-cc]');
+    cc.textContent = (draft.cc || []).join(', ');
+    cc.hidden = cc.previousElementSibling.hidden = !cc.textContent;
     previewDialog.querySelector('[data-subject]').textContent = draft.subject;
     previewDialog.querySelector('[data-body]').textContent = draft.body;
     previewDialog.showModal();
