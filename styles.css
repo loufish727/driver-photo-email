@@ -133,6 +133,24 @@ h1 {
   font-weight: 700;
 }
 
+.field-hint {
+  margin: 0;
+  color: var(--danger);
+  font-weight: 650;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.pickup-options .field-hint { margin-top: 6px; }
+.pickup-options.needs-attention legend,
+.field.needs-attention > label { color: var(--danger); }
+.pickup-options.needs-attention label,
+.field.needs-attention > input {
+  background: #fff4f2;
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
 input {
   width: 100%;
   min-height: 52px;

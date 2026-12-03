@@ -23,6 +23,7 @@ const startAnotherButton = document.querySelector('#startAnotherButton');
 const reopenEmailButton = document.querySelector('#reopenEmailButton');
 
 let lastOpenUrl = '';
+let palletSubmitAttempted = false;
 
 const previewDialog = document.documentElement?.hasAttribute('data-mobile-preview')
   ? document.querySelector('#draftPreview') : null;
@@ -43,6 +44,7 @@ function selectForm(pallet) {
   palletMode.setAttribute('aria-pressed', String(pallet));
   result.className = 'result';
   result.textContent = '';
+  if (pallet) updatePalletFields();
 }
 
 deliveryMode.addEventListener('click', () => selectForm(false));
@@ -53,23 +55,48 @@ palletForm.addEventListener('submit', (event) => {
   stagePallet('gmail');
 });
 document.querySelector('#palletDefaultEmail').addEventListener('click', () => stagePallet('default'));
-palletForm.addEventListener('input', () => {
-  palletForm.elements.customer.setCustomValidity('');
-  palletForm.elements.rt.setCustomValidity('');
-});
+palletForm.addEventListener('input', updatePalletFields);
 
-function stagePallet(openMode) {
-  const { customer, rt, outcome, description } = palletForm.elements;
+function updatePalletFields() {
+  const { customer, rt, outcome } = palletForm.elements;
   const name = customer.value.trim();
   const input = rt.value.trim().toUpperCase();
-  customer.setCustomValidity(name ? '' : 'Enter the customer name.');
   const match = input.match(/^(?:RT[ -]?)?(\d+(?:-[A-Z])?)$/);
   const noRt = !input || input === 'NA' || input === 'N/A';
-  rt.setCustomValidity(!noRt && !match ? 'Enter an RT number, such as RT-12345, or leave it blank.' : '');
-  if (!palletForm.reportValidity()) return;
+  const badRt = !noRt && !match;
+
+  function mark(controls, hintId, needsAttention) {
+    const hint = document.getElementById(hintId);
+    hint.hidden = !needsAttention;
+    hint.parentElement.classList.toggle('needs-attention', needsAttention);
+    for (const control of controls) {
+      if (needsAttention) control.setAttribute('aria-describedby', hintId);
+      else control.removeAttribute('aria-describedby');
+      if (needsAttention && palletSubmitAttempted) control.setAttribute('aria-invalid', 'true');
+      else control.removeAttribute('aria-invalid');
+    }
+  }
+  mark(outcome, 'outcomeHint', !outcome.value);
+  mark([customer], 'customerHint', !name);
+  mark([rt], 'rtHint', badRt && palletSubmitAttempted);
+  return {
+    firstMissing: !outcome.value ? outcome[0] : !name ? customer : badRt ? rt : null,
+    customer: name, rt: match ? 'RT-' + match[1] : ''
+  };
+}
+
+function stagePallet(openMode) {
+  palletSubmitAttempted = true;
+  const { firstMissing, customer, rt } = updatePalletFields();
+  if (firstMissing) {
+    firstMissing.focus();
+    firstMissing.closest('.pickup-options, .field').scrollIntoView({ block: 'center' });
+    return;
+  }
+  const { outcome, description } = palletForm.elements;
 
   const draft = buildPalletDraft({
-    missed: outcome.value === 'missed', customer: name, rt: match ? 'RT-' + match[1] : '',
+    missed: outcome.value === 'missed', customer, rt,
     description: description.value.trim(), now: new Date()
   });
   openDraft(openMode, draft, { kind: 'pallet', subject: draft.subject });
@@ -172,6 +199,7 @@ startAnotherButton.addEventListener('click', () => {
   modePicker.hidden = palletPilot;
   form.reset();
   palletForm.reset();
+  palletSubmitAttempted = false;
   selectForm(palletPilot);
   if (palletPilot) palletForm.querySelector('input').focus();
   else deliveryMode.focus();
