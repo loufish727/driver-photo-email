@@ -5,6 +5,7 @@ const palletPilot = document.documentElement?.hasAttribute('data-pallet-pilot') 
 const PENDING_EMAIL_KEY = palletPilot ? 'pallet-pilot-email-pending' : 'driver-photo-email-pending';
 
 const form = document.querySelector('#emailForm');
+const workOrderInput = document.querySelector('#workOrder');
 const result = document.querySelector('#result');
 const palletForm = document.querySelector('#palletForm');
 const modePicker = document.querySelector('#modePicker');
@@ -18,31 +19,32 @@ const reopenEmailButton = document.querySelector('#reopenEmailButton');
 
 let lastOpenUrl = '';
 let palletSubmitAttempted = false;
+let deliverySubmitAttempted = false;
 
 const previewDialog = document.documentElement?.hasAttribute('data-mobile-preview')
   ? document.querySelector('#draftPreview') : null;
-if (previewDialog) {
-  selectForm(true);
-} else {
-  if (palletPilot) {
-    modePicker.hidden = true;
-    selectForm(true);
-  }
-  showPendingEmailIfNeeded();
+if (palletPilot) {
+  modePicker.hidden = true;
+  selectForm('pallet');
 }
+if (!previewDialog) showPendingEmailIfNeeded();
 
-function selectForm(pallet) {
-  form.hidden = pallet;
+function selectForm(mode) {
+  const delivery = mode === 'delivery';
+  const pallet = mode === 'pallet';
+  form.hidden = !delivery;
   palletForm.hidden = !pallet;
-  deliveryMode.setAttribute('aria-pressed', String(!pallet));
+  modePicker.classList.toggle('is-choosing', !delivery && !pallet);
+  deliveryMode.setAttribute('aria-pressed', String(delivery));
   palletMode.setAttribute('aria-pressed', String(pallet));
   result.className = 'result';
   result.textContent = '';
   if (pallet) updatePalletFields();
+  else if (delivery) updateWorkOrderField();
 }
 
-deliveryMode.addEventListener('click', () => selectForm(false));
-palletMode.addEventListener('click', () => selectForm(true));
+deliveryMode.addEventListener('click', () => selectForm('delivery'));
+palletMode.addEventListener('click', () => selectForm('pallet'));
 
 palletForm.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -50,29 +52,41 @@ palletForm.addEventListener('submit', (event) => {
 });
 document.querySelector('#palletDefaultEmail').addEventListener('click', () => stagePallet('default'));
 palletForm.addEventListener('input', updatePalletFields);
+workOrderInput.addEventListener('input', updateWorkOrderField);
+
+function markField(controls, hintId, needsAttention, attempted) {
+  const hint = document.getElementById(hintId);
+  hint.hidden = !needsAttention;
+  hint.parentElement.classList.toggle('needs-attention', needsAttention);
+  for (const control of controls) {
+    if (needsAttention) control.setAttribute('aria-describedby', hintId);
+    else control.removeAttribute('aria-describedby');
+    if (needsAttention && attempted) control.setAttribute('aria-invalid', 'true');
+    else control.removeAttribute('aria-invalid');
+  }
+}
+
+function updateWorkOrderField() {
+  const value = workOrderInput.value.trim();
+  markField([workOrderInput], 'workOrderHint', !value, deliverySubmitAttempted);
+  return value;
+}
 
 function updatePalletFields() {
-  const { customer, rt, outcome } = palletForm.elements;
+  const { customer, rt, outcome, noRt } = palletForm.elements;
+  rt.disabled = noRt.checked;
+  rt.required = !noRt.checked;
+  if (noRt.checked) rt.value = '';
   const name = customer.value.trim();
   const input = rt.value.trim().toUpperCase();
   const match = input.match(/^(?:RT[ -]?)?(\d+(?:-[A-Z])?)$/);
-  const noRt = !input || input === 'NA' || input === 'N/A';
-  const badRt = !noRt && !match;
-
-  function mark(controls, hintId, needsAttention) {
-    const hint = document.getElementById(hintId);
-    hint.hidden = !needsAttention;
-    hint.parentElement.classList.toggle('needs-attention', needsAttention);
-    for (const control of controls) {
-      if (needsAttention) control.setAttribute('aria-describedby', hintId);
-      else control.removeAttribute('aria-describedby');
-      if (needsAttention && palletSubmitAttempted) control.setAttribute('aria-invalid', 'true');
-      else control.removeAttribute('aria-invalid');
-    }
-  }
-  mark(outcome, 'outcomeHint', !outcome.value);
-  mark([customer], 'customerHint', !name);
-  mark([rt], 'rtHint', badRt && palletSubmitAttempted);
+  const badRt = !noRt.checked && !match;
+  document.getElementById('rtHint').textContent = input
+    ? 'Enter an RT number such as RT-12345, or check "No RT number available."'
+    : 'Enter an RT number or check "No RT number available."';
+  markField(outcome, 'outcomeHint', !outcome.value, palletSubmitAttempted);
+  markField([customer], 'customerHint', !name, palletSubmitAttempted);
+  markField([rt, noRt], 'rtHint', badRt, palletSubmitAttempted);
   return {
     firstMissing: !outcome.value ? outcome[0] : !name ? customer : badRt ? rt : null,
     customer: name, rt: match ? 'RT-' + match[1] : ''
@@ -126,13 +140,14 @@ function stageEmail(openMode) {
   result.textContent = '';
 
   const formData = new FormData(form);
-  const workOrder = String(formData.get('workOrder') || '').trim();
+  deliverySubmitAttempted = true;
+  const workOrder = updateWorkOrderField();
   const driverName = String(formData.get('driverName') || '').trim();
   const notes = String(formData.get('notes') || '').trim();
 
   if (!workOrder) {
-    result.classList.add('error');
-    result.textContent = 'Work order number is required.';
+    workOrderInput.focus();
+    workOrderInput.closest('.field').scrollIntoView({ block: 'center' });
     return;
   }
 
@@ -196,7 +211,8 @@ startAnotherButton.addEventListener('click', () => {
   form.reset();
   palletForm.reset();
   palletSubmitAttempted = false;
-  selectForm(palletPilot);
+  deliverySubmitAttempted = false;
+  selectForm(palletPilot ? 'pallet' : null);
   if (palletPilot) palletForm.querySelector('input').focus();
   else deliveryMode.focus();
 });

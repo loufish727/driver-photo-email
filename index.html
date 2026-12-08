@@ -19,16 +19,17 @@
           <div class="status-pill ready">Email</div>
         </div>
 
-        <div id="modePicker" class="mode-picker" role="group" aria-label="Photo form">
-          <button type="button" id="deliveryMode" aria-pressed="true" aria-controls="emailForm">Delivery Photos</button>
+        <div id="modePicker" class="mode-picker is-choosing" role="group" aria-label="Choose a photo form">
+          <button type="button" id="deliveryMode" aria-pressed="false" aria-controls="emailForm">Delivery Photos</button>
           <button type="button" id="palletMode" aria-pressed="false" aria-controls="palletForm">Pallet Pickup</button>
         </div>
 
-        <form id="emailForm" class="upload-form" aria-label="Delivery photos">
-          <label class="field">
-            <span>Work order <span class="required-mark" aria-hidden="true">*</span></span>
-            <input id="workOrder" name="workOrder" autocomplete="off" inputmode="text" placeholder="S12345, PR-12345, CF..." required>
-          </label>
+        <form id="emailForm" class="upload-form" aria-label="Delivery photos" novalidate hidden>
+          <div class="field needs-attention">
+            <label for="workOrder">Work order (required) <span class="required-mark" aria-hidden="true">*</span></label>
+            <input id="workOrder" name="workOrder" autocomplete="off" inputmode="text" placeholder="S12345, PR-12345, CF..." aria-describedby="workOrderHint" required>
+            <p id="workOrderHint" class="field-hint">Enter the work order number.</p>
+          </div>
 
           <label class="field">
             <span>Driver name</span>
@@ -54,26 +55,25 @@
         </form>
 
         <form id="palletForm" class="upload-form" aria-label="Pallet pickup" novalidate hidden>
-          <fieldset class="pickup-options">
+          <fieldset class="pickup-options pallet-section">
             <legend>Pickup outcome (required) <span class="required-mark" aria-hidden="true">*</span></legend>
             <label><input type="radio" name="outcome" value="picked" aria-describedby="outcomeHint" required> Picked up</label>
             <label><input type="radio" name="outcome" value="missed" aria-describedby="outcomeHint" required> Couldn't pick up</label>
             <p id="outcomeHint" class="field-hint" hidden>Select one pickup option.</p>
           </fieldset>
-          <fieldset class="pallet-reference">
-            <legend>Pickup details</legend>
-            <div class="field">
-              <label for="palletCustomer">Customer name (required) <span class="required-mark" aria-hidden="true">*</span></label>
-              <input id="palletCustomer" name="customer" maxlength="120" autocomplete="off" required>
-              <p id="customerHint" class="field-hint" hidden>Enter the customer name.</p>
-            </div>
-            <div class="field">
-              <label for="palletRt">RT number (when available)</label>
-              <input id="palletRt" name="rt" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="RT-12345">
-              <p id="rtHint" class="field-hint" hidden>Enter the RT number, such as RT-12345. Leave this blank only if you don't have one.</p>
-            </div>
-          </fieldset>
-          <label class="field"><span>Description (optional)</span>
+          <div class="field pallet-section">
+            <label for="palletCustomer">Customer name (required) <span class="required-mark" aria-hidden="true">*</span></label>
+            <input id="palletCustomer" name="customer" maxlength="120" autocomplete="off" required>
+            <p id="customerHint" class="field-hint" hidden>Enter the customer name.</p>
+          </div>
+          <div class="field pallet-section">
+            <label for="palletRt">RT number (when available) <span class="required-mark" aria-hidden="true">*</span></label>
+            <input id="palletRt" name="rt" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="RT-12345" required>
+            <span class="rt-divider" aria-hidden="true">OR</span>
+            <label class="no-rt-choice"><input type="checkbox" name="noRt"> No RT number available</label>
+            <p id="rtHint" class="field-hint" hidden>Enter an RT number or check "No RT number available."</p>
+          </div>
+          <label class="field pallet-section"><span>Description (optional)</span>
             <textarea name="description" rows="3"></textarea>
           </label>
           <section class="instruction-box">
@@ -107,6 +107,6 @@
         <div id="result" class="result" role="status" aria-live="polite"></div>
       </section>
     </main>
-    <script src="./app.js?v=pallet-intake-1" defer></script>
+    <script src="./app.js?v=choose-form-1" defer></script>
   </body>
 </html>

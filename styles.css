@@ -102,10 +102,28 @@ h1 {
 
 .mode-picker button { min-height: 46px; }
 .mode-picker button[aria-pressed="false"] { background: transparent; color: var(--ink); }
+.mode-picker.is-choosing {
+  gap: 10px;
+  padding: 0;
+  margin-bottom: 0;
+  border: 0;
+  background: transparent;
+}
+.mode-picker.is-choosing button {
+  min-height: 54px;
+  background: var(--blue);
+  color: white;
+}
+.result:empty { margin: 0; }
 
-.pickup-options, .pallet-reference { border: 0; padding: 0; margin: 0; min-width: 0; }
-.pickup-options legend, .pallet-reference legend { font-weight: 700; margin-bottom: 8px; }
-.pickup-options label {
+.pickup-options { border: 0; padding: 0; margin: 0; min-width: 0; }
+.pickup-options legend { font-weight: 700; margin-bottom: 8px; }
+.pallet-section {
+  border-bottom: 1px solid #9ba5b3;
+  padding-bottom: 16px;
+  margin-bottom: 4px;
+}
+.pickup-options label, .no-rt-choice {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -117,9 +135,25 @@ h1 {
   font-weight: 650;
   cursor: pointer;
 }
-.pickup-options label + label, .pallet-reference .field + .field { margin-top: 8px; }
-.pickup-options label:has(:checked) { border-color: var(--blue); background: var(--blue-soft); }
-.pickup-options input { width: 22px; height: 22px; min-height: 0; margin: 0; accent-color: var(--blue); }
+.pickup-options label + label { margin-top: 8px; }
+.pickup-options label:has(:checked), .no-rt-choice:has(:checked) { border-color: var(--blue); background: var(--blue-soft); }
+.pickup-options input, .no-rt-choice input { width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; accent-color: var(--blue); }
+#palletRt:disabled { background: var(--panel); color: var(--muted); }
+.rt-divider {
+  display: flex;
+  align-items: center;
+  justify-self: center;
+  gap: 12px;
+  color: #394353;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.rt-divider::before, .rt-divider::after {
+  content: "";
+  width: 2.75rem;
+  border-top: 1px solid #a2aab4;
+}
 .instruction-box p { margin: 0; line-height: 1.45; }
 
 .field {
@@ -141,6 +175,7 @@ h1 {
   line-height: 1.4;
 }
 
+.pallet-section .field-hint { color: var(--muted); }
 .pickup-options .field-hint { margin-top: 6px; }
 .pickup-options.needs-attention legend,
 .field.needs-attention > label { color: var(--danger); }
